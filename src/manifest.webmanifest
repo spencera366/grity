@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "GRITY",
+  "short_name": "GRITY",
+  "description": "Your personal strength training space. Workouts, warm-ups, progress and photos, on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#101014",
+  "theme_color": "#101014",
+  "icons": [
+    {"src":"./grity-192-v2.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./grity-512-v2.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

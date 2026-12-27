@@ -1,0 +1,19 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.join(__dirname,'dist'),origin=process.env.GRITY_TEST_ORIGIN||'https://grity.example/',files=['manifest.webmanifest','pwa.js','grity-192-v2.png','grity-512-v2.png','grity-touch-v2.png'];
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest')));assert.equal(manifest.display,'standalone');assert.equal(manifest.scope,'./');assert.equal(manifest.start_url,'./');
+for(const [file,size] of [['grity-192-v2.png',192],['grity-512-v2.png',512],['grity-touch-v2.png',180]]){const b=fs.readFileSync(path.join(root,file));assert.equal(b.readUInt32BE(16),size);assert.equal(b.readUInt32BE(20),size)}
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert(html.includes('rel="apple-touch-icon" sizes="180x180" href="./grity-touch-v2.png"'));assert(manifest.icons.every(i=>i.src==='./grity-'+i.sizes.split('x')[0]+'-v2.png'));assert(html.indexOf('rel="apple-touch-icon"')<2048);assert.equal(fs.readFileSync(path.join(root,'install-grity.html'),'utf8'),html);
+const listeners={},stores=new Map();let offline=false,claimed=false,skipped=false;
+const cacheKey=k=>typeof k==='string'?k:k.url;
+const caches={async open(name){if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name);return {async put(k,r){store.set(cacheKey(k),r.clone())},async match(k){return store.get(cacheKey(k))?.clone()}}},async keys(){return [...stores.keys()]},async delete(n){return stores.delete(n)}};
+const self={registration:{scope:origin},clients:{async claim(){claimed=true}},addEventListener(type,cb){listeners[type]=cb},skipWaiting(){skipped=true}};
+async function fetch(req){if(offline)throw Error('OFFLINE');const uri=new URL(req.url),file=uri.pathname===new URL(origin).pathname?'index.html':uri.pathname.slice(new URL(origin).pathname.length);return new Response(fs.readFileSync(path.join(root,file)),{headers:{'content-type':file.endsWith('.html')?'text/html':file.endsWith('.png')?'image/png':file.endsWith('.js')?'text/javascript':'application/manifest+json'}})}
+vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),{self,caches,fetch,Request,Response,URL,Set});
+const event=async(type,extra={})=>{let promise;listeners[type]({...extra,waitUntil(p){promise=p},respondWith(p){promise=p}});return await promise};
+(async()=>{const old='grity-shell-'+encodeURIComponent(new URL(origin).pathname)+'-old';await caches.open(old);await caches.open('other-app');await caches.open('grity-shell-%2Fother%2F-existing');await event('install');assert.equal(skipped,false);await event('message',{data:{type:'GRITY_APPLY_UPDATE'}});assert(skipped);await event('activate');assert(claimed);assert(!(await caches.keys()).includes(old));assert((await caches.keys()).includes('other-app'));assert((await caches.keys()).includes('grity-shell-%2Fother%2F-existing'));offline=true;
+const nav=await event('fetch',{request:{url:origin,method:'GET',mode:'navigate'}});assert((await nav.text()).includes('grity-pwa-version'));
+for(const route of ['install-grity.html','install-grity','iphone','iphone.html']){const install=await event('fetch',{request:{url:origin+route,method:'GET',mode:'navigate'}});assert((await install.text()).includes('./grity-touch-v2.png'));}
+for(const file of files){const r=await event('fetch',{request:{url:origin+file,method:'GET',mode:'cors'}});assert(r.ok)}
+assert.equal(await event('fetch',{request:{url:origin+'api/training',method:'POST',mode:'cors'}}),undefined);assert.equal(await event('fetch',{request:{url:'https://different.example/',method:'GET',mode:'navigate'}}),undefined);assert.equal(await event('fetch',{request:{url:origin+'auth',method:'GET',mode:'navigate'}}),undefined);
+console.log('PASS: install, versioned cache, offline shell + assets, update activation, scope, no caching of writes or external pages.');
+})().catch(e=>{console.error(e);process.exit(1)});

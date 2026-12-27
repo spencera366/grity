@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+*.tar
+*.tar.gz
+node_modules/
+
+# Private backups and local settings must never enter the repository.
+GRITY-backup-*.json
+grity-backup-*.json
+*.mobileconfig
+.env
+.env.*
+.openai/

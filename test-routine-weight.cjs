@@ -1,0 +1,23 @@
+const fs=require('node:fs'),vm=require('node:vm');
+const script=fs.readFileSync(__dirname+'/dist/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const listeners={},nodes={},store={};
+const context={assert:require('node:assert/strict'),console,document:{querySelector(s){return nodes[s]??={innerHTML:''}},querySelectorAll(){return []},addEventListener(n,f){listeners[n]=f}},window:{scrollTo(){},addEventListener(){}},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},setInterval(){},setTimeout(){},clearTimeout(){},requestAnimationFrame(){},listeners};
+vm.runInNewContext(script+'\n'+`(async()=>{
+await loadPhotos();data.welcome=true;
+const act=action=>listeners.click({target:{dataset:{},closest:()=>({dataset:{action}})}});
+const add=value=>listeners.change({target:{id:'draft-add',value}});
+const weight=value=>listeners.input({target:{dataset:{draft:'0:weight'},value}});
+routineEditor();draftRoutine.name='Optional';const id=draftRoutine.id;
+add('bench');add('row');assert.equal(draftRoutine.exercises[0].weight,null);
+weight('-5');act('saveRoutine');assert(!getRoutine(id));
+weight('0');act('saveRoutine');assert.equal(getRoutine(id).exercises[0].weight,0);
+routineEditor(id);weight('');act('saveRoutine');
+data=JSON.parse(localStorage.getItem(KEY));routineEditor(id);
+assert.equal(draftRoutine.exercises[0].weight,null);assert(!document.querySelector('#modal-root').innerHTML.includes('value="null"'));
+beginWorkout(id);assert.equal(data.active.exercises[0].sets[0].weight,null);
+act('addSet:0');assert.equal(data.active.exercises[0].sets.at(-1).weight,null);
+act('complete:0:0');assert(!data.active.exercises[0].sets[0].done);
+listeners.input({target:{dataset:{set:'0:0:weight'},value:'125'}});act('complete:0:0');assert(data.active.exercises[0].sets[0].done);
+await restoreBackup(validateBackup(backupPayload()));assert.equal(getRoutine(id).exercises[0].weight,null);assert.equal(data.active.exercises[0].sets[0].weight,125);
+console.log('PASS optional routine weight, negative rejection, explicit zero, reload, set logging and backup restore');
+})()`,context);
