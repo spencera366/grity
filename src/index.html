@@ -189,7 +189,7 @@ function weeklyGoal(now=new Date()){
 }
 function refreshGoal(){
  const heading=$('#greeting');
- if(heading&&heading.textContent!==greeting())heading.textContent=greeting();
+ if(heading){const message=greeting();if(heading.textContent!==message)heading.textContent=message}
  const line=$('.weekly-goal');
  if(line?.dataset&&line.dataset.day!==today())render()
 }
@@ -326,11 +326,41 @@ function closeModal(){$('#modal-root').innerHTML=''}
 function initials(profile=data.profile){
  return [profile?.first,profile?.last].map(n=>Array.from(n||'')[0]||'').join('').toUpperCase()||'G'
 }
-function greeting(hour=new Date().getHours()){
+const greetings={
+ late:['Putting in late hours, @.','Still at it, @?','A late one, @.','Working late, @.','Late night session, @?','Closing out the day strong, @.'],
+ early:['Getting after it early, @.','An early one, @.','Ahead of the day, @.','Up early, @.','Getting a head start, @.','Already at it, @?'],
+ morning:['Good morning, @.','Morning, @.','How’s your morning, @?'],
+ afternoon:['Good afternoon, @.','How’s your day going, @?','Afternoon, @.'],
+ evening:['Good evening, @.','Evening, @.','How was your day, @?']
+};
+// A repeatable shuffle keeps each local time window stable across app restarts.
+function greetingOrder(period,cycle){
+ const options=greetings[period];
+ let seed=(cycle*37+Object.keys(greetings).indexOf(period))|0;
+ const order=options.slice();
+ for(let i=order.length-1;i>0;i--){
+  seed=(seed+0x6D2B79F5)|0;
+  let v=Math.imul(seed^(seed>>>15),1|seed);
+  v^=v+Math.imul(v^(v>>>7),61|v);
+  const j=((v^(v>>>14))>>>0)%(i+1);
+  [order[i],order[j]]=[order[j],order[i]]
+ }
+ return order
+}
+function greeting(now=new Date()){
  const name=data.profile?.first;
  if(!name)return 'Welcome back.';
- const period=hour<12?'morning':hour<17?'afternoon':'evening';
- return 'Good '+period+', '+name+'.'
+ const hour=now.getHours();
+ const period=hour<3||hour>=21?'late':hour<8?'early':hour<12?'morning':hour<17?'afternoon':'evening';
+ // Count local calendar dates independently of daylight saving changes.
+ const day=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000-(hour<3?1:0);
+ const options=greetings[period],cycle=Math.floor(day/options.length);
+ const order=greetingOrder(period,cycle);
+ // Keep the last entry fixed so consecutive shuffles never repeat at the boundary.
+ if(order[0]===greetingOrder(period,cycle-1).at(-1)){
+  [order[0],order[1]]=[order[1],order[0]]
+ }
+ return order[day-cycle*options.length].replace('@',()=>name)
 }
 function editProfile(){
  const {first='',last=''}=data.profile||{};
