@@ -1,6 +1,6 @@
 'use strict';
 // Versioned app-shell only. Workout records and photos are never cached or sent over the network.
-const VERSION = 'ca3a9669c0071b3e';
+const VERSION = '36be8e6bea275802';
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = 'grity-shell-' + encodeURIComponent(SCOPE.pathname) + '-';
 const CACHE = CACHE_PREFIX + VERSION;
