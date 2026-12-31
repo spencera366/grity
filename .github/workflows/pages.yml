@@ -13,17 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - name: Build standalone GRITY
         run: node build-pwa.cjs
       - name: Run tests
         run: |
           for f in test-*.cjs; do node "$f" || exit; done
           GRITY_TEST_ORIGIN=https://example.github.io/grity/ node test-pwa.cjs
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
@@ -35,4 +35,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
